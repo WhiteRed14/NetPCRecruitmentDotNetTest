@@ -1,0 +1,198 @@
+﻿@page "/contacts/create"
+@using Microsoft.EntityFrameworkCore
+@using ContactList.Models
+@using ContactList.Data
+@inject IDbContextFactory<ContactList.Data.ContactListContext> DbFactory
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<PageTitle>Create</PageTitle>
+
+<h1>Create</h1>
+
+<h2>Contact</h2>
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="contact" OnValidSubmit="AddContact" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            @if (!string.IsNullOrEmpty(emailError))
+            {
+                <div class="alert alert-danger mb-3" role="alert">
+                    <strong>⚠️ Error:</strong> @emailError
+                </div>
+            }
+            <ValidationSummary class="alert alert-danger" role="alert"/>
+            <div class="mb-3">
+                <label for="name" class="form-label">
+                    Name <span class="text-danger">*</span>
+                </label> 
+                <InputText id="name" @bind-Value="contact.Name" class="form-control" aria-required="true" placeholder="Enter contact name"/> 
+                <ValidationMessage For="() => contact.Name" class="text-danger small" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="surname" class="form-label">
+                    Surname <span class="text-danger">*</span>
+                </label> 
+                <InputText id="surname" @bind-Value="contact.Surname" class="form-control" aria-required="true" placeholder="Enter contact surname"/> 
+                <ValidationMessage For="() => contact.Surname" class="text-danger small" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="email" class="form-label">
+                    Email <span class="text-danger">*</span>
+                </label> 
+                <InputText id="email" @bind-Value="contact.Email" class="form-control" aria-required="true" placeholder="example@email.com" type="email"/> 
+                <ValidationMessage For="() => contact.Email" class="text-danger small" /> 
+                @if (!string.IsNullOrEmpty(emailError))
+                {
+                    <div class="text-danger small mt-1">@emailError</div>
+                }
+                <div class="form-text">Email must be unique and in a valid format</div>
+            </div>        
+            <div class="mb-3">
+                <label for="phone" class="form-label">
+                    Phone <span class="text-danger">*</span>
+                </label> 
+                <InputText id="phone" @bind-Value="contact.Phone" class="form-control" aria-required="true" placeholder="123456789" maxlength="9"/> 
+                <ValidationMessage For="() => contact.Phone" class="text-danger small" /> 
+                <div class="form-text">9 digits, cannot start with 0</div>
+            </div>        
+            <div class="mb-3">
+                <label for="categoryid" class="form-label">
+                    Category <span class="text-danger">*</span>
+                </label> 
+                <InputSelect id="categoryid" @bind-Value="contact.CategoryId" class="form-select" aria-required="true">
+                    <option value="0" disabled="disabled" selected>-- Select a Category --</option>
+                    @foreach (var category in categories)
+                    {
+                        <option value="@category.Id">@category.Name</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => contact.CategoryId" class="text-danger small" /> 
+            </div>        
+            @if (contact.CategoryId == 1) 
+            // Category Id==1 is "work" (służbowy) allowing the user to select a Subcategory from a list of already created subcategories
+            // Category Id==3 is "other" (inne) allowing the user to input custom subcategory
+            // Any other Category Id will not allow the user to select a subcategory
+            // As of now this is only Category Id==2 "private" (prywatny)
+            {
+                <div class="mb-3">
+                    <label for="subcategoryid" class="form-label">Subcategory:</label>
+                    <InputSelect id="subcategoryid" @bind-Value="contact.SubcategoryId" class="form-select">
+                        <option value="0" disabled="disabled" selected>-- Select a Subcategory --</option>
+                        @foreach (var subcategory in subcategories)
+                        {
+                            <option value="@subcategory.Id">@subcategory.Name</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => contact.SubcategoryId" class="text-danger small" />
+                </div>
+            } else if (contact.CategoryId == 3)
+            {
+                <div class="mb-3">
+                    <label for="subcategory" class="form-label">Subcategory:</label>
+                    <InputText id="subcategory" @bind-Value="newSubcategory.Name" class="form-control" placeholder="Enter custom subcategory name" />
+                    <div class="form-text">Enter a custom subcategory name for this contact</div>
+                </div>
+            }
+            <div class="mb-3">
+                <label for="birthdate" class="form-label">
+                    Birth Date <span class="text-danger">*</span>
+                </label> 
+                <InputDate id="birthdate" @bind-Value="contact.BirthDate" class="form-control" aria-required="true"/> 
+                <ValidationMessage For="() => contact.BirthDate" class="text-danger small" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="password" class="form-label">
+                    Password <span class="text-danger">*</span>
+                </label> 
+                <InputText id="password" @bind-Value="contact.Password" class="form-control" aria-required="true" type="password" placeholder="Enter password"/> 
+                <ValidationMessage For="() => contact.Password" class="text-danger small" /> 
+                <div class="form-text">
+                    At least 12 characters, must contain uppercase, lowercase, numbers, and at least one special character 
+                </div>
+            </div>        
+            <div class="mb-3">
+                <button type="submit" class="btn btn-primary">Create Contact</button>
+                <a href="/contacts" class="btn btn-secondary ms-2">Cancel</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+<div>
+    <a href="/contacts">Back to List</a>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private Contact contact { get; set; } = new();
+    private Subcategory newSubcategory { get; set; } = new();
+
+    private IEnumerable<Category> categories = new List<Category>();
+    private IEnumerable<Subcategory> subcategories = new List<Subcategory>();
+    private string? emailError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        categories = await context.Category.ToListAsync();
+        subcategories = await context.Subcategory.ToListAsync();
+    }
+
+    // To protect from overposting attacks, see https://learn.microsoft.com/aspnet/core/blazor/forms/#mitigate-overposting-attacks.
+    private async Task AddContact()
+    {
+        emailError = null;
+        using var context = DbFactory.CreateDbContext();
+        
+        // Check if email already exists
+        if (!string.IsNullOrWhiteSpace(contact.Email))
+        {
+            var emailExists = await context.Contact.AnyAsync(c => c.Email != null && c.Email.ToLower() == contact.Email.ToLower());
+            if (emailExists)
+            {
+                emailError = "This email address is already registered. Please use a different email address.";
+                return;
+            }
+        }
+        
+        if (contact.CategoryId == 3) 
+        // if the category of the contact was "other"
+        {
+            if (newSubcategory.Name != null)
+            // check if a new subcategory was created
+            {
+                if (!context.Subcategory.Any((subcat => (subcat.Name == newSubcategory.Name))))
+                // and if no subcategory with this name already exists
+                {
+                    context.Subcategory.Add(newSubcategory);
+                    await context.SaveChangesAsync();
+                }
+                // Whether a new subcategory was created or a preexisting one is used, we pull the subcategory with a matching name
+                // and we insert it's Id into the contact
+                Subcategory subcategory = await context.Subcategory.FirstAsync(subcat => (subcat.Name == newSubcategory.Name));
+                contact.SubcategoryId = subcategory.Id;
+            }
+        }
+        
+        try
+        {
+            context.Contact.Add(contact);
+            await context.SaveChangesAsync();
+            NavigationManager.NavigateTo("/contacts");
+        }
+        catch (DbUpdateException ex)
+        {
+            // Handle database unique constraint violation as a fallback
+            if (ex.InnerException?.Message.Contains("Email") == true || ex.Message.Contains("Email"))
+            {
+                emailError = "This email address is already registered. Please use a different email address.";
+            }
+            else
+            {
+                throw;
+            }
+        }
+    }
+}

@@ -1,0 +1,74 @@
+﻿@page "/contacts/details"
+@using Microsoft.EntityFrameworkCore
+@using ContactList.Models
+@inject IDbContextFactory<ContactList.Data.ContactListContext> DbFactory
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<PageTitle>Details</PageTitle>
+
+<h1>Details</h1>
+
+<div>
+    <h2>Contact</h2>
+    <hr />
+    @if (contact is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Name</dt>
+            <dd class="col-sm-10">@contact.Name</dd>
+            <dt class="col-sm-2">Surname</dt>
+            <dd class="col-sm-10">@contact.Surname</dd>
+            <dt class="col-sm-2">Email</dt>
+            <dd class="col-sm-10">@contact.Email</dd>
+            <dt class="col-sm-2">Phone</dt>
+            <dd class="col-sm-10">@contact.Phone</dd>
+            <dt class="col-sm-2">Category</dt>
+            <dd class="col-sm-10">@category.Name</dd>
+            <dt class="col-sm-2">Subcategory</dt>
+            <dd class="col-sm-10">@subcategory.Name</dd>
+            <dt class="col-sm-2">BirthDate</dt>
+            <dd class="col-sm-10">@contact.BirthDate</dd>
+            <dt class="col-sm-2">Password</dt>
+            <dd class="col-sm-10">@contact.Password</dd>
+        </dl>
+        <div>
+            <a href="@($"/contacts/edit?id={contact.Id}")">Edit</a> |
+            <a href="@($"/contacts")">Back to List</a>
+        </div>
+    }
+</div>
+
+@code {
+    private Contact? contact;
+    private Category? category;
+    private Subcategory? subcategory;
+
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        contact = await context.Contact.FirstOrDefaultAsync(m => m.Id == Id);
+
+
+        if (contact is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        } else
+        {
+            category = await context.Category.FirstOrDefaultAsync(m => m.Id == contact.CategoryId);
+            if (contact.SubcategoryId >= 1)
+            {
+                subcategory = await context.Subcategory.FirstOrDefaultAsync(m => m.Id == contact.SubcategoryId);
+            } else
+            {
+                subcategory = new Subcategory { Id = 0, Name = "Brak" };
+            }
+        }
+    }
+}

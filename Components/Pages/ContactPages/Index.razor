@@ -1,0 +1,48 @@
+﻿@page "/contacts"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using ContactList.Models
+@using ContactList.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<ContactList.Data.ContactListContext> DbFactory
+@rendermode InteractiveServer
+
+<PageTitle>Index</PageTitle>
+
+<h1>Index</h1>
+
+<p>
+    <a href="contacts/create">Create New</a>
+</p>
+
+<QuickGrid Class="table" Items="simpleContacts">
+    <PropertyColumn Property="contact => contact.Name" />
+    <PropertyColumn Property="contact => contact.Surname" />
+    <PropertyColumn Property="contact => contact.Category" />
+
+    <TemplateColumn Context="contact">
+        <a href="@($"contacts/edit?id={contact.Id}")">Edit</a> |
+        <a href="@($"contacts/details?id={contact.Id}")">Details</a> |
+        <a href="@($"contacts/delete?id={contact.Id}")">Delete</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private ContactListContext context = default!;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    private IQueryable<ContactSimpleView> simpleContacts =>
+        context.Contact.Join(
+            context.Category,
+            contact => contact.CategoryId,
+            category => category.Id,
+            (contact, category) => 
+                new ContactSimpleView {Id = contact.Id, Name = contact.Name, Surname = contact.Surname, Category = category.Name}
+        );
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}
